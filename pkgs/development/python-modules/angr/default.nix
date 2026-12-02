@@ -68,10 +68,11 @@ buildPythonPackage (finalAttrs: {
   pythonRelaxDeps = [
     "cxxheaderparser"
     "lmdb"
-    "pycparser"
     "pypcode"
     "z3-solver"
   ];
+
+  patches = [ ./pycparser-3.12.patch ];
 
   postPatch = ''
     # Nix supplies the build dependency; keep the runtime requirement.

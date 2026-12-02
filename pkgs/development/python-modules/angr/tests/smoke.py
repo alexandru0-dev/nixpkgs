@@ -12,6 +12,7 @@ import unicorn
 from angr import claripy
 from angr.angrdb import AngrDB
 from angr.protos import primitives_pb2
+from angr.sim_type import SimTypeInt, SimTypePointer, parse_type, parse_types
 
 binary = os.path.realpath(sys.argv[1])
 expected_version = sys.argv[2]
@@ -21,6 +22,15 @@ for distribution in ("angr", "archinfo", "cle", "pyvex"):
 assert angr.__version__ == expected_version
 assert archinfo.ArchAMD64().bits == 64
 assert unicorn.__version__
+
+# Custom C parser entry points, including reuse with different typedef scopes.
+types = parse_types("typedef long time_t; struct timespec { time_t tv_sec; long tv_nsec; };")
+assert "time_t" in types
+assert "struct timespec" in types
+for name in ("custom_t", "other_t", "custom_t"):
+    parsed = parse_type(f"{name} *", predefined_types={name: SimTypeInt()})
+    assert isinstance(parsed, SimTypePointer)
+    assert isinstance(parsed.pts_to, SimTypeInt)
 
 # Native Claripy and Z3.
 x = claripy.BVS("x", 32)

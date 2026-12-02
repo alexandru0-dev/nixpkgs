@@ -1,0 +1,75 @@
+Subject: [PATCH] Fix custom C parser initialization for pycparser 3.12
+
+pycparser 3.12's token stream accepts a token callback instead of a lexer.
+Update both custom parser entry points and reset the typedef token cache
+when starting a new parse, matching CParser.parse's initialization.
+
+Move the dependency pin to 3.12 and cover declarations with predefined
+types and repeated type parsing with changing typedef scopes.
+
+--- a/angr/sim_type.py
++++ b/angr/sim_type.py
+@@ -4183,9 +4183,11 @@
+         self.clex._filename = filename
+         self.clex._lineno = 1
+         self._scope_stack = [{}] if scope_stack is None else scope_stack
++        # Changing the scope invalidates the cached typedef classification.
++        self._typedef_checked_token = None
+ 
+         self.clex.input(text, filename)
+-        self._tokens = pycparser.c_parser._TokenStream(self.clex)
++        self._tokens = pycparser.c_parser._TokenStream(self.clex.token)
+ 
+         ast = self._parse_translation_unit_or_empty()
+         tok = self._peek()
+@@ -4197,9 +4199,11 @@
+         self.clex._filename = filename
+         self.clex._lineno = 1
+         self._scope_stack = [{}] if scope_stack is None else scope_stack
++        # Changing the scope invalidates the cached typedef classification.
++        self._typedef_checked_token = None
+ 
+         self.clex.input(text, filename)
+-        self._tokens = pycparser.c_parser._TokenStream(self.clex)
++        self._tokens = pycparser.c_parser._TokenStream(self.clex.token)
+ 
+         return self._parse_type_name()  # ignore all tokens that follow the type name
+ 
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -42,7 +42,7 @@
+     "networkx!=2.8.1,>=2.5",
+     "protobuf>=6.33.0",
+     "psutil>=7.0,<8.0",
+-    "pycparser~=3.11.0",
++    "pycparser~=3.12.0",
+     "platformdirs>=4.0,<5.0",
+     "pydemumble~=0.1.3",
+     "pypcode~=4.0,<=4.0.1",
+--- a/tests/types/test_types.py
++++ b/tests/types/test_types.py
+@@ -231,6 +231,24 @@
+         assert isinstance(func_ptr.pts_to.args[0], SimTypeInt)
+         assert isinstance(func_ptr.pts_to.args[1], SimTypeFloat)
+ 
++    def test_parse_file_with_predefined_types(self):
++        declarations, types = angr.sim_type.parse_file(
++            "typedef long custom_time_t; struct custom_timespec { custom_time_t tv_sec; custom_t value; };",
++            predefined_types={"custom_t": SimTypeInt()},
++        )
++        assert not declarations
++        assert isinstance(types["custom_time_t"], SimTypeLong)
++        assert isinstance(types["struct custom_timespec"].fields["tv_sec"], SimTypeLong)
++        assert isinstance(types["struct custom_timespec"].fields["value"], SimTypeInt)
++
++    def test_parse_type_with_changing_predefined_types(self):
++        # parse_type_with_name reuses a parser, so each call must reset its scope and token state.
++        for name, ty in (("custom_t", SimTypeInt()), ("other_t", SimTypeChar()), ("custom_t", SimTypeLong())):
++            with self.subTest(name=name, ty=type(ty)):
++                parsed = angr.sim_type.parse_type(f"{name} *", predefined_types={name: ty})
++                assert isinstance(parsed, SimTypePointer)
++                assert isinstance(parsed.pts_to, type(ty))
++
+     def test_parse_type_no_basic_types(self):
+         time_t = angr.types.parse_type("time_t")
+         assert isinstance(time_t, SimTypeLong)
