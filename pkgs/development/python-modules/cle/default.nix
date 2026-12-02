@@ -23,7 +23,7 @@ buildPythonPackage (finalAttrs: {
   pname = "cle";
   # Keep angr-management, angr, archinfo, cle, and pyvex in sync.
   # nixpkgs-update: no auto update
-  version = "10.0.7";
+  version = "10.0.8";
   pyproject = true;
 
   disabled = pythonOlder "3.12";
@@ -32,7 +32,7 @@ buildPythonPackage (finalAttrs: {
     owner = "angr";
     repo = "cle";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-c8c4cYf8faVbZAWWMTZp3fGxkS6CJeA/VgiSCssKBSY=";
+    hash = "sha256-hVBaTS2IeHJRv8f14i2jWCFCG+7x218gbOXiZZ4aQdA=";
   };
 
   pythonRelaxDeps = [ "arpy" ];
@@ -70,7 +70,7 @@ buildPythonPackage (finalAttrs: {
     owner = "angr";
     repo = "binaries";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-yB9R2MvnUCgLY61ejvf+qRj65YDDkVSifxvtqRJbYOk=";
+    hash = "sha256-Ol9gKgzbpe23pFM4JHwtjC8WafOZQXwZbNABWEACYlk=";
   };
 
   disabledTests = [
