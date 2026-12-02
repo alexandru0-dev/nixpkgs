@@ -33,6 +33,12 @@ buildPythonPackage (finalAttrs: {
 
   build-system = [ setuptools ];
 
+  postPatch = ''
+    # Fix compatibility with pycparser 3.12.
+    substituteInPlace declib/api/type_parser.py \
+      --replace-fail '_TokenStream(self.clex)' '_TokenStream(self.clex.token)'
+  '';
+
   dependencies = [
     filelock
     networkx
